@@ -1,68 +1,48 @@
-import type { Metadata } from "next";
-import { ActivityFeed } from "@/components/ActivityFeed";
-import { DeliveredChart } from "@/components/charts/DeliveredChart";
-import { FailuresChart } from "@/components/charts/FailuresChart";
-import { StatCard } from "@/components/StatCard";
-import { activityItems, metricsMock, site, timeseries } from "@/lib/data";
-import { buildStatCards } from "@/lib/metrics";
-import styles from "./page.module.css";
+import { Heatmap, RatingChart } from "@/components/charts";
+import { Avatar, Bar, Card, COLORS, Header, label, Metric, ModeTabs } from "@/components/ui";
+import { fmt } from "@/lib/format";
+import { modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
+import { dailyActivity, members, monthlyRatings, ranked } from "@/lib/stats";
 
-export const metadata: Metadata = {
-  title: site.overview.title,
-};
-
-export default function OverviewPage() {
-  const cards = buildStatCards();
-  const days = timeseries.current.days;
-  const windowLabel = timeseries.current.label;
-
+export default async function Overview({ searchParams }: { searchParams: SearchParams }) {
+  const mode = modeFrom((await readParams(searchParams)).mode);
+  const me = await viewer();
+  const list = ranked(members(), mode);
+  const mine = list.find((p) => p.name === me)!;
+  const position = list.indexOf(mine);
+  // The player just above, or the runner-up when already leading.
+  const rival = list[position === 0 ? 1 : position - 1];
+  const myRating = mine.ratings[mode];
+  const rivalRating = rival.ratings[mode];
+  const gap = myRating != null && rivalRating != null ? Math.abs(rivalRating - myRating) : null;
+  const max = Math.max(myRating ?? 0, rivalRating ?? 0);
   return (
-    <div className={styles.page}>
-      <header className="page-header">
-        <h1 className="page-title">{site.overview.title}</h1>
-        <p className="page-sub">
-          {site.overview.subtitle} · {metricsMock.windowLabel}, {metricsMock.windowRange}
-        </p>
-      </header>
-
-      <section className={styles.kpiGrid} aria-label="Key metrics">
-        {cards.map((card) => (
-          <StatCard key={card.id} data={card} />
-        ))}
-      </section>
-
-      <div className={styles.chartsGrid}>
-        <section className="panel" aria-labelledby="delivered-heading">
-          <div className="panel-header">
-            <h2 className="panel-title" id="delivered-heading">
-              {site.overview.deliveredChart.title}
-            </h2>
-            <p className="panel-sub">
-              {site.overview.deliveredChart.subtitle} · {windowLabel}
-            </p>
-          </div>
-          <DeliveredChart days={days} windowLabel={windowLabel} />
-        </section>
-        <section className="panel" aria-labelledby="failures-heading">
-          <div className="panel-header">
-            <h2 className="panel-title" id="failures-heading">
-              {site.overview.failuresChart.title}
-            </h2>
-            <p className="panel-sub">{site.overview.failuresChart.subtitle}</p>
-          </div>
-          <FailuresChart days={days} windowLabel={windowLabel} />
-        </section>
+    <>
+      <Header title="League overview" text="Progress, rankings and rivalries."><ModeTabs path="/" mode={mode} /></Header>
+      <div className="grid3">
+        <Metric name="League members" value={list.length} note="Across all formats" />
+        <Metric name="Your rating" value={fmt(myRating)} note={label(mode)} />
+        <Metric name="Rating gap" value={fmt(gap)} note={position === 0 ? `Ahead of ${rival.name}` : `To ${rival.name}`} />
       </div>
-
-      <section className="panel" aria-labelledby="activity-heading">
-        <div className="panel-header">
-          <h2 className="panel-title" id="activity-heading">
-            {site.overview.activity.title}
-          </h2>
-          <p className="panel-sub">{site.overview.activity.subtitle}</p>
-        </div>
-        <ActivityFeed items={activityItems} />
-      </section>
-    </div>
+      <div className="widegrid">
+        <Card title="Rating progression" note="6 months"><RatingChart {...monthlyRatings([me, rival.name], mode)} /></Card>
+        <Card title="Leaderboard" note={label(mode)}>
+          {list.map((p, i) => (
+            <div className="activityrow" key={p.name}>
+              <span className="rank">{i + 1}</span><Avatar name={p.name} />
+              <div className={p.name === me ? "details me" : "details"}>{p.name}</div>
+              <strong>{fmt(p.ratings[mode])}</strong>
+            </div>
+          ))}
+        </Card>
+      </div>
+      <div className="grid2">
+        <Card title="Group activity" note="16 weeks"><Heatmap days={dailyActivity()} /></Card>
+        <Card title="Rivalry spotlight" note="Current ratings">
+          <Bar name={me} value={myRating} max={max} />
+          <Bar name={rival.name} value={rivalRating} max={max} color={COLORS[1]} />
+        </Card>
+      </div>
+    </>
   );
 }
