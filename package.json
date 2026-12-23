@@ -1,25 +1,23 @@
 {
-  "name": "console",
+  "name": "chess-stats",
   "version": "0.1.0",
   "private": true,
-  "description": "Admin and analytics console shell on realistic committed mock data: overview dashboard with inline SVG charts, a sortable deliveries table, and a read-only settings stub.",
+  "description": "Ratings, rivalries and tournaments for our chess club, built on Chess.com public data.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "keywords": [
+    "chess",
+    "chess.com",
     "nextjs",
-    "react",
-    "typescript",
-    "admin-dashboard",
-    "analytics",
-    "static-export"
+    "sqlite"
   ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "lint": "eslint .",
-    "preview": "serve out"
+    "start": "next start",
+    "lint": "eslint ."
   },
   "dependencies": {
     "next": "^16.5.2",
@@ -27,15 +25,11 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
-    "serve": "^14.2.6",
     "typescript": "^5"
-  },
-  "overrides": {
-    "compression": "^1.8.2"
   }
 }

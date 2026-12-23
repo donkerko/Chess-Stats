@@ -1,32 +1,53 @@
-import type { Metadata, Viewport } from "next";
-import { AppShell } from "@/components/AppShell";
-import { site } from "@/lib/data";
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import { I18nProvider } from "@/components/i18n-provider";
+import { LanguagePicker, Nav, ViewAs } from "@/components/controls";
+import { SyncStatus } from "@/components/sync-status";
+import { Tooltip } from "@/components/tooltip";
+import { i18n } from "@/lib/locale";
+import { viewer } from "@/lib/params";
+import { PLAYERS } from "@/lib/players";
+import { syncIfStale, syncStatus } from "@/lib/sync";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: {
-    default: `${site.product} ${site.console} — ${site.tagline}`,
-    template: `%s · ${site.product} ${site.console}`,
-  },
-  description: site.description,
-};
+const inter = Inter({ subsets: ["latin"] });
 
-export const viewport: Viewport = {
-  themeColor: "#0a0c10",
-};
+// Everything comes from the database, so render on each request.
+export const dynamic = "force-dynamic";
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: "Chess League", description: (await i18n()).t.description };
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { locale, t, formatDateTime } = await i18n();
+  const me = await viewer();
+  syncIfStale();
+  const { running, error, lastSync } = syncStatus();
   return (
-    <html lang="en">
+    <html lang={locale} className={inter.className}>
       <body>
-        <a className="skip-link" href="#main">
-          Skip to content
-        </a>
-        <AppShell>{children}</AppShell>
+        <I18nProvider locale={locale}>
+        <div className="shell">
+          <aside className="side">
+            <div className="brand"><div className="brandmark">♞</div> Chess League</div>
+            <Nav />
+            <ViewAs names={PLAYERS.map((p) => p.name)} value={me} />
+            <LanguagePicker />
+            <div className="sidefoot"><span className="good">●</span> {t.publicData}</div>
+          </aside>
+          <main className="main">
+            <div className="topline">
+              <span>{t.league}</span>
+              <SyncStatus running={running} lastSync={lastSync} label={lastSync ? t.updated(formatDateTime(lastSync / 1000)) : t.noData} />
+            </div>
+            {running && !lastSync && <div className="notice">{t.firstImport}</div>}
+            {error && !running && <div className="notice">{t.updateFailed(error)}</div>}
+            {children}
+          </main>
+        </div>
+        <Tooltip />
+        </I18nProvider>
       </body>
     </html>
   );

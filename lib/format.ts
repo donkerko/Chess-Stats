@@ -1,63 +1,36 @@
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+import { TIME_ZONE } from "./players";
 
-/** 1771632 -> "1,771,632" (locale-independent, deterministic). */
-export function formatInt(value: number): string {
-  const sign = value < 0 ? "−" : "";
-  const digits = Math.round(Math.abs(value)).toString();
-  return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+export const LOCALES = ["en", "de"] as const;
+export type Locale = (typeof LOCALES)[number];
+
+export const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
+
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+/** YYYY-MM-DD of a Unix timestamp in the configured time zone. */
+export const dayOf = (seconds: number) => dayKey.format(seconds * 1000);
+/** Noon of a YYYY-MM-DD day as a Unix timestamp. */
+export const noonOf = (day: string) => Date.parse(`${day}T12:00:00Z`) / 1000;
+
+function build(locale: Locale) {
+  const number = new Intl.NumberFormat(locale === "de" ? "de-DE" : "en-US", { maximumFractionDigits: 1 });
+  const date = (options: Intl.DateTimeFormatOptions) => {
+    const format = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-GB", { timeZone: TIME_ZONE, ...options });
+    return (seconds: number) => format.format(seconds * 1000);
+  };
+  const monthYear = date({ month: "short", year: "2-digit" });
+  return {
+    fmt: (n: number | null | undefined) => (n == null ? "—" : number.format(n)),
+    signed: (n: number) => (n > 0 ? "+" : "") + number.format(n),
+    pct: (value: number) => `${number.format(value)}${locale === "de" ? " %" : "%"}`,
+    formatDate: date({ day: "numeric", month: "short", year: "numeric" }),
+    formatDateTime: date({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+    formatDay: date({ day: "numeric", month: "short" }),
+    formatMonth: (seconds: number) => monthYear(seconds).replace(" ", " \u2019"),
+    monthName: date({ month: "short" }),
+  };
 }
 
-/** 1771632 -> "1.77M", 141904 -> "141.9K", 984 -> "984". */
-export function formatCompact(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return trimZeros((value / 1_000_000).toFixed(2)) + "M";
-  if (abs >= 1_000) return trimZeros((value / 1_000).toFixed(1)) + "K";
-  return formatInt(value);
-}
+export type Formatters = ReturnType<typeof build>;
 
-function trimZeros(text: string): string {
-  return text.replace(/\.0+$|(\.\d*[1-9])0+$/, "$1");
-}
-
-export function formatPercent(value: number, decimals = 2): string {
-  return value.toFixed(decimals) + "%";
-}
-
-/** Signed delta with a true minus sign: 4.45 -> "+4.5%", -0.041 -> "−0.04 pp". */
-export function formatSigned(value: number, decimals: number, suffix: string): string {
-  const sign = value < 0 ? "−" : "+";
-  return sign + Math.abs(value).toFixed(decimals) + suffix;
-}
-
-/** "2026-08-14" or ISO datetime -> "Aug 14" (parsed textually; timezone-proof). */
-export function formatDateShort(iso: string): string {
-  const [, month, day] = iso.slice(0, 10).split("-");
-  return `${MONTHS[Number(month) - 1]} ${Number(day)}`;
-}
-
-/** "2026-08-28T09:24:41Z" -> "Aug 28, 09:24 UTC" (parsed textually; timezone-proof). */
-export function formatDateTime(iso: string): string {
-  const [datePart, timePart] = iso.split("T");
-  const [, month, day] = datePart.split("-");
-  const time = timePart ? timePart.slice(0, 5) : "";
-  return `${MONTHS[Number(month) - 1]} ${Number(day)}, ${time} UTC`;
-}
-
-/** "2023-11-02" -> "Nov 2, 2023". */
-export function formatDateLong(iso: string): string {
-  const [year, month, day] = iso.slice(0, 10).split("-");
-  return `${MONTHS[Number(month) - 1]} ${Number(day)}, ${year}`;
-}
+const cache: Partial<Record<Locale, Formatters>> = {};
+export const formatters = (locale: Locale): Formatters => (cache[locale] ??= build(locale));
