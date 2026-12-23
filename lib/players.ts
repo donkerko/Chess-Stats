@@ -19,3 +19,6 @@ export const TIME_ZONE = process.env.TIME_ZONE || "Europe/Vienna";
 export function findPlayer(name: string | undefined) {
   return PLAYERS.find((p) => p.name.toLowerCase() === name?.toLowerCase());
 }
+
+/** Data older than this is refreshed when someone opens the app. */
+export const STALE_MS = 15 * 60 * 1000;

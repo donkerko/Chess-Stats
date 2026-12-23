@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { I18nProvider } from "@/components/i18n-provider";
 import { LanguagePicker, Nav, ViewAs } from "@/components/controls";
+import { SyncStatus } from "@/components/sync-status";
 import { Tooltip } from "@/components/tooltip";
 import { i18n } from "@/lib/locale";
 import { viewer } from "@/lib/params";
@@ -19,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { locale, t, formatDate } = await i18n();
+  const { locale, t, formatDateTime } = await i18n();
   const me = await viewer();
   syncIfStale();
   const { running, error, lastSync } = syncStatus();
@@ -38,10 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <main className="main">
             <div className="topline">
               <span>{t.league}</span>
-              <span className="status">
-                <span className="dot" />
-                {running ? t.updating : lastSync ? t.updated(formatDate(lastSync / 1000)) : t.noData}
-              </span>
+              <SyncStatus running={running} lastSync={lastSync} label={lastSync ? t.updated(formatDateTime(lastSync / 1000)) : t.noData} />
             </div>
             {running && !lastSync && <div className="notice">{t.firstImport}</div>}
             {error && !running && <div className="notice">{t.updateFailed(error)}</div>}

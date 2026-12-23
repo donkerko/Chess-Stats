@@ -14,7 +14,8 @@ npm run dev
 ```
 
 The first page load starts the import from Chess.com, which takes a few minutes.
-After that, the server fetches new games on the first visit once the data is more than a day old.
+After that, the server fetches new games when someone opens the app and the data is more than 15 minutes old.
+The Refresh button does the same on demand, at most once a minute.
 
 ## Scripts
 

@@ -13,6 +13,7 @@ const en = {
   updating: "Updating from Chess.com…",
   updated: (date: string) => `Updated ${date}`,
   noData: "No data yet",
+  refresh: "Refresh",
   firstImport: "First import from Chess.com is running and can take a few minutes. Reload to see progress.",
   updateFailed: (error: string) => `The last Chess.com update failed: ${error}`,
 
@@ -142,6 +143,7 @@ const de: Dictionary = {
   updating: "Wird von Chess.com aktualisiert…",
   updated: (date) => `Stand: ${date}`,
   noData: "Noch keine Daten",
+  refresh: "Aktualisieren",
   firstImport: "Der erste Import von Chess.com läuft und kann ein paar Minuten dauern. Lade die Seite neu, um den Fortschritt zu sehen.",
   updateFailed: (error) => `Die letzte Aktualisierung von Chess.com ist fehlgeschlagen: ${error}`,
 

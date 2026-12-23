@@ -23,6 +23,7 @@ function build(locale: Locale) {
     signed: (n: number) => (n > 0 ? "+" : "") + number.format(n),
     pct: (value: number) => `${number.format(value)}${locale === "de" ? " %" : "%"}`,
     formatDate: date({ day: "numeric", month: "short", year: "numeric" }),
+    formatDateTime: date({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }),
     formatDay: date({ day: "numeric", month: "short" }),
     formatMonth: (seconds: number) => monthYear(seconds).replace(" ", " \u2019"),
     monthName: date({ month: "short" }),

@@ -1,10 +1,11 @@
 import { type ApiGame, openingName, outcome } from "./chesscom";
 import { all, run, transaction } from "./db";
-import { MODES, PLAYERS } from "./players";
+import { MODES, PLAYERS, STALE_MS } from "./players";
 
 const API = "https://api.chess.com/pub/player";
-const STALE_MS = 24 * 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
+const COOLDOWN_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function get<T>(url: string): Promise<T> {
   for (let attempt = 1; ; attempt++) {
@@ -38,7 +39,7 @@ async function syncPlayer(username: string, log: (line: string) => void) {
   const done = new Set(all<{ month: string }>("SELECT month FROM months WHERE username = ?", username).map((r) => r.month));
   const { archives } = await get<{ archives: string[] }>(`${base}/games/archives`);
   // Chess.com caches responses, so a month only counts as final two days after it ends.
-  const openMonth = new Date(Date.now() - 2 * STALE_MS).toISOString().slice(0, 7).replace("-", "/");
+  const openMonth = new Date(Date.now() - 2 * DAY_MS).toISOString().slice(0, 7).replace("-", "/");
 
   for (const url of archives) {
     const month = url.slice(-7);
@@ -98,10 +99,20 @@ export function sync(log: (line: string) => void = () => {}): Promise<void> {
   return state.running;
 }
 
-/** Starts a background refresh when the data is more than a day old. */
+/** Starts a background refresh when the data is out of date. */
 export function syncIfStale() {
   if (state.running) return;
   if (Date.now() - (lastSync() ?? 0) < STALE_MS) return;
   if (Date.now() - (state.lastAttempt ?? 0) < RETRY_MS) return;
   sync().catch((error) => console.error("Chess.com sync failed:", error));
+}
+
+/** Resolves once any due or requested refresh has finished. Manual ones run at most once a minute. */
+export async function refreshData(manual: boolean) {
+  if (!manual) syncIfStale();
+  else if (!state.running && Date.now() - (state.lastAttempt ?? 0) >= COOLDOWN_MS) {
+    sync().catch((error) => console.error("Chess.com sync failed:", error));
+  }
+  // Failures are reported through syncStatus().
+  await state.running?.catch(() => {});
 }
