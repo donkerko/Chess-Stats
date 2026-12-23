@@ -1,11 +1,15 @@
-import { Heatmap, RatingChart } from "@/components/charts";
-import { Avatar, Bar, Card, COLORS, Header, label, Metric, ModeTabs } from "@/components/ui";
+import { Heatmap } from "@/components/charts";
+import { RatingChart } from "@/components/rating-chart";
+import { Avatar, Bar, Card, COLORS, Header, label, Metric, ModeTabs, PeriodTabs } from "@/components/ui";
 import { fmt } from "@/lib/format";
+import { periodFrom } from "@/lib/periods";
 import { modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
-import { dailyActivity, members, monthlyRatings, ranked } from "@/lib/stats";
+import { dailyActivity, members, ranked, ratingHistory } from "@/lib/stats";
 
 export default async function Overview({ searchParams }: { searchParams: SearchParams }) {
-  const mode = modeFrom((await readParams(searchParams)).mode);
+  const params = await readParams(searchParams);
+  const mode = modeFrom(params.mode);
+  const period = periodFrom(params.period, "6m");
   const me = await viewer();
   const list = ranked(members(), mode);
   const mine = list.find((p) => p.name === me)!;
@@ -18,14 +22,18 @@ export default async function Overview({ searchParams }: { searchParams: SearchP
   const max = Math.max(myRating ?? 0, rivalRating ?? 0);
   return (
     <>
-      <Header title="League overview" text="Progress, rankings and rivalries."><ModeTabs path="/" mode={mode} /></Header>
+      <Header title="League overview" text="Progress, rankings and rivalries."><ModeTabs path="/" mode={mode} params={params} /></Header>
       <div className="grid3">
         <Metric name="League members" value={list.length} note="Across all formats" />
         <Metric name="Your rating" value={fmt(myRating)} note={label(mode)} />
         <Metric name="Rating gap" value={fmt(gap)} note={position === 0 ? `Ahead of ${rival.name}` : `To ${rival.name}`} />
       </div>
       <div className="widegrid">
-        <Card title="Rating progression" note="6 months"><RatingChart {...monthlyRatings([me, rival.name], mode)} /></Card>
+        <Card title="Rating progression">
+          <PeriodTabs path="/" period={period} params={params} />
+          <div className="spacer" />
+          <RatingChart {...ratingHistory([me, rival.name], mode, period)} />
+        </Card>
         <Card title="Leaderboard" note={label(mode)}>
           {list.map((p, i) => (
             <div className="activityrow" key={p.name}>

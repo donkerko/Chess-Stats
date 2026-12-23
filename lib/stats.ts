@@ -1,5 +1,6 @@
 import { all } from "./db";
-import { dayOf } from "./format";
+import { dayOf, formatDate, formatDay, formatMonth } from "./format";
+import { type Period, PERIODS } from "./periods";
 import { MODES, type Mode, PLAYERS } from "./players";
 
 export interface Record_ {
@@ -39,41 +40,57 @@ export function ranked(list: Member[], mode: Mode): Member[] {
   return [...list].sort((a, b) => (b.ratings[mode] ?? -1) - (a.ratings[mode] ?? -1));
 }
 
-/** Rating now minus the rating going into the last 30 days; 0 with no games since. */
-export function change30d(name: string, mode: Mode): number | null {
-  const [row] = all<{ before: number | null; latest: number | null }>(
-    `SELECT
-       (SELECT rating FROM games WHERE username = ?1 AND mode = ?2 AND rated AND end_time < ?3 ORDER BY end_time DESC LIMIT 1) AS before,
-       (SELECT rating FROM games WHERE username = ?1 AND mode = ?2 AND rated ORDER BY end_time DESC LIMIT 1) AS latest`,
-    name, mode, now() - 30 * DAY,
+const ratedGames = (name: string, mode: Mode) =>
+  all<{ end_time: number; rating: number }>(
+    "SELECT end_time, rating FROM games WHERE username = ? AND mode = ? AND rated ORDER BY end_time",
+    name, mode,
   );
-  return row.before == null || row.latest == null ? null : row.latest - row.before;
+
+const startOf = (period: Period) => {
+  const { days } = PERIODS[period];
+  return days == null ? 0 : now() - days * DAY;
+};
+
+/** Change over a period and the ratings along the way, for the leaderboard. */
+export function trend(name: string, mode: Mode, period: Period) {
+  const games = ratedGames(name, mode);
+  const since = startOf(period);
+  const inside = games.filter((g) => g.end_time >= since).map((g) => g.rating);
+  // Compare with the rating going into the period, or the first game inside it.
+  const before = games.findLast((g) => g.end_time < since)?.rating ?? inside[0];
+  const latest = games.at(-1)?.rating;
+  const values = before == null ? [] : since && before !== inside[0] ? [before, ...inside] : inside;
+  const every = Math.max(1, Math.ceil(values.length / 80));
+  return {
+    change: before == null || latest == null ? null : latest - before,
+    values: values.filter((_, i) => i % every === 0 || i === values.length - 1),
+  };
 }
 
-/** Last ratings of the most recent games, oldest first, for sparklines. */
-export function recentRatings(name: string, mode: Mode, count = 30): number[] {
-  return all<{ rating: number }>(
-    "SELECT rating FROM games WHERE username = ? AND mode = ? AND rated ORDER BY end_time DESC LIMIT ?",
-    name, mode, count,
-  ).map((r) => r.rating).reverse();
-}
-
-/** Rating at the end of each of the last `count` months (null before a first game). */
-export function monthlyRatings(names: string[], mode: Mode, count = 6) {
-  const today = new Date();
-  const months = Array.from({ length: count }, (_, i) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - count + 1 + i, 1)));
-  const series = names.map((name) => ({
-    name,
-    values: months.map((month) => {
-      const end = Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1) / 1000;
-      const [row] = all<{ rating: number }>(
-        "SELECT rating FROM games WHERE username = ? AND mode = ? AND rated AND end_time < ? ORDER BY end_time DESC LIMIT 1",
-        name, mode, end,
-      );
-      return row?.rating ?? null;
+/** Ratings at evenly spaced moments across a period (null before a first game). */
+export function ratingHistory(names: string[], mode: Mode, period: Period) {
+  const games = names.map((name) => ratedGames(name, mode));
+  const end = now();
+  const firsts = games.flatMap((g) => (g.length ? [g[0].end_time] : []));
+  const since = startOf(period) || Math.min(end - 30 * DAY, ...firsts);
+  const count = period === "30d" ? 31 : period === "90d" ? 46 : 61;
+  const times = Array.from({ length: count }, (_, i) => Math.round(since + ((end - since) * i) / (count - 1)));
+  const long = end - since > 200 * DAY;
+  return {
+    dates: times.map(formatDate),
+    ticks: times.map((t) => (long ? formatMonth(t) : formatDay(t))),
+    series: names.map((name, n) => {
+      let next = 0;
+      let rating: number | null = null;
+      return {
+        name,
+        values: times.map((time) => {
+          while (next < games[n].length && games[n][next].end_time <= time) rating = games[n][next++].rating;
+          return rating;
+        }),
+      };
     }),
-  }));
-  return { labels: months.map((m) => m.toLocaleString("en-US", { month: "short", timeZone: "UTC" })), series };
+  };
 }
 
 /** Games per calendar day over the last 16 weeks, oldest first, ending today. */

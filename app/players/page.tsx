@@ -1,14 +1,17 @@
-import { Heatmap, RatingChart } from "@/components/charts";
+import { Heatmap } from "@/components/charts";
+import { RatingChart } from "@/components/rating-chart";
 import { Picker } from "@/components/controls";
-import { Avatar, Bar, Card, Donut, Header, label, Metric, ModeTabs, Table } from "@/components/ui";
+import { Avatar, Bar, Card, Donut, Header, label, Metric, ModeTabs, PeriodTabs, Table } from "@/components/ui";
 import { fmt, percent } from "@/lib/format";
+import { periodFrom } from "@/lib/periods";
 import { modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
 import { findPlayer, MODES, PLAYERS } from "@/lib/players";
-import { dailyActivity, members, monthlyRatings, openings, totalGames } from "@/lib/stats";
+import { dailyActivity, members, openings, ratingHistory, totalGames } from "@/lib/stats";
 
 export default async function Players({ searchParams }: { searchParams: SearchParams }) {
   const params = await readParams(searchParams);
   const mode = modeFrom(params.mode);
+  const period = periodFrom(params.period, "6m");
   const me = await viewer();
   const name = findPlayer(params.player)?.name ?? me;
   const player = members().find((p) => p.name === name)!;
@@ -30,10 +33,13 @@ export default async function Players({ searchParams }: { searchParams: SearchPa
         <Metric name="Win rate" value={`${percent(player.wins, totalGames(player))}%`} note="Across all formats" />
       </div>
       <div className="widegrid">
-        <Card title="Rating progression" note="6 months">
-          <ModeTabs path="/players" mode={mode} params={{ player: name }} />
+        <Card title="Rating progression">
+          <div className="controls">
+            <ModeTabs path="/players" mode={mode} params={params} />
+            <PeriodTabs path="/players" period={period} params={params} />
+          </div>
           <div className="spacer" />
-          <RatingChart {...monthlyRatings([name], mode)} />
+          <RatingChart {...ratingHistory([name], mode, period)} />
         </Card>
         <Card title="Game outcomes" note="All formats"><Donut record={player} /></Card>
       </div>
@@ -48,7 +54,7 @@ export default async function Players({ searchParams }: { searchParams: SearchPa
           heads={["Opening", "Color", "Games", "Win rate", ""]}
           rows={openings(name).map((o) => {
             const rate = percent(o.wins, o.games);
-            return [o.opening, label(o.color), fmt(o.games), `${rate}%`, <div className="track" key="bar"><div className="fill" style={{ width: `${rate}%` }} /></div>];
+            return [o.opening, label(o.color), fmt(o.games), `${rate}%`, <div className="track" key="bar" data-tip={`${o.opening} (${o.color})\n${fmt(o.wins)} wins in ${fmt(o.games)} games`}><div className="fill" style={{ width: `${rate}%` }} /></div>];
           })}
         />
       </Card>

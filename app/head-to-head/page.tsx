@@ -1,14 +1,16 @@
-import { RatingChart } from "@/components/charts";
+import { RatingChart } from "@/components/rating-chart";
 import { Picker } from "@/components/controls";
-import { Avatar, Card, COLORS, Header, label, ModeTabs, Stack } from "@/components/ui";
+import { Avatar, Card, COLORS, Header, label, ModeTabs, PeriodTabs, Stack } from "@/components/ui";
 import { fmt } from "@/lib/format";
+import { periodFrom, PERIODS } from "@/lib/periods";
 import { modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
 import { findPlayer, MODES, PLAYERS } from "@/lib/players";
-import { headToHead, members, monthlyRatings } from "@/lib/stats";
+import { headToHead, members, ratingHistory } from "@/lib/stats";
 
 export default async function HeadToHead({ searchParams }: { searchParams: SearchParams }) {
   const params = await readParams(searchParams);
   const mode = modeFrom(params.mode);
+  const period = periodFrom(params.period, "6m");
   const list = members();
   const nameA = findPlayer(params.a)?.name ?? (await viewer());
   const picked = findPlayer(params.b)?.name;
@@ -23,7 +25,7 @@ export default async function HeadToHead({ searchParams }: { searchParams: Searc
   return (
     <>
       <Header title="Head-to-head" text="Compare two players across ratings and direct encounters.">
-        <ModeTabs path="/head-to-head" mode={mode} params={{ a: a.name, b: b.name }} />
+        <ModeTabs path="/head-to-head" mode={mode} params={params} />
       </Header>
       <Card title="Player comparison" note="Current ratings">
         <div className="versus">
@@ -47,7 +49,7 @@ export default async function HeadToHead({ searchParams }: { searchParams: Searc
                 <span>{fmt(a.ratings[m])}</span><span className="small">{label(m)}</span><span>{fmt(b.ratings[m])}</span>
               </div>
               <div className="compare">
-                {[a, b].map((p, i) => <div className="track" key={i}><div className="fill" style={{ width: `${((p.ratings[m] ?? 0) / max) * 100}%`, background: COLORS[i] }} /></div>)}
+                {[a, b].map((p, i) => <div className="track" key={i} data-tip={`${p.name} ${label(m)}: ${fmt(p.ratings[m])}`}><div className="fill" style={{ width: `${((p.ratings[m] ?? 0) / max) * 100}%`, background: COLORS[i] }} /></div>)}
               </div>
             </div>
           ))}
@@ -58,11 +60,15 @@ export default async function HeadToHead({ searchParams }: { searchParams: Searc
             <div><strong>{direct.draws}</strong><span className="small">Draws</span></div>
             <div><strong style={{ color: COLORS[1] }}>{direct.losses}</strong><span className="small">{b.name} wins</span></div>
           </div>
-          <Stack parts={[[direct.wins, COLORS[0]], [direct.draws, "#768792"], [direct.losses, COLORS[1]]]} />
+          <Stack parts={[[direct.wins, COLORS[0], `${a.name} wins`], [direct.draws, "var(--draw)", "Draws"], [direct.losses, COLORS[1], `${b.name} wins`]]} />
           <p style={{ marginTop: 11, fontSize: 12 }}>{played ? `${played} ${played === 1 ? "game" : "games"} against each other.` : "These two have not played each other on Chess.com."}</p>
         </Card>
       </div>
-      <Card title="Rating race" note="6 months"><RatingChart {...monthlyRatings([a.name, b.name], mode)} /></Card>
+      <Card title="Rating race" note={PERIODS[period].name}>
+        <PeriodTabs path="/head-to-head" period={period} params={params} />
+        <div className="spacer" />
+        <RatingChart {...ratingHistory([a.name, b.name], mode, period)} />
+      </Card>
     </>
   );
 }

@@ -72,7 +72,7 @@ export default async function Matches({ searchParams }: { searchParams: SearchPa
               <div className="matchstats">
                 {RESULTS.map((r) => <div key={r}><strong>{fmt(count((row) => row.result === r))}</strong>{r === "Loss" ? "Losses" : `${r}s`}</div>)}
               </div>
-              <Stack parts={[[count((r) => r.result === "Win"), "#57d3a1"], [count((r) => r.result === "Loss"), "#e58188"], [count((r) => r.result === "Draw"), "#768792"]]} />
+              <Stack parts={[[count((r) => r.result === "Win"), "var(--green)", "Wins"], [count((r) => r.result === "Loss"), "var(--loss)", "Losses"], [count((r) => r.result === "Draw"), "var(--draw)", "Draws"]]} />
             </>
           ) : <p>Wins and losses depend on whose side you look from.</p>}
         </Card>

@@ -1,5 +1,6 @@
-import { Heatmap } from "@/components/charts";
+import { gamesTip, Heatmap } from "@/components/charts";
 import { Bar, Card, COLORS, Header, Metric } from "@/components/ui";
+import { formatDate } from "@/lib/format";
 import { viewer } from "@/lib/params";
 import { PLAYERS } from "@/lib/players";
 import { dailyActivity, recentCounts } from "@/lib/stats";
@@ -31,19 +32,17 @@ export default async function Activity() {
         <Card title="Weekly games" note={`Last 16 weeks · best week ${Math.max(...weeks)}`}>
           <svg className="plot" viewBox="0 0 360 150" role="img" aria-label="Games per week">
             {weeks.map((games, i) => (
-              <rect key={i} x={8 + i * 22} y={140 - (games / tallest) * 130} width="14" height={(games / tallest) * 130} rx="2" fill={i === 15 ? "#8ae7bd" : "#489d7a"}>
-                <title>{`${games} games, week of ${days[i * 7].day}`}</title>
-              </rect>
+              <rect key={i} x={8 + i * 22} y={140 - (games / tallest) * 130} width="14" height={(games / tallest) * 130} rx="2" fill={i === 15 ? "var(--heat2)" : "var(--green)"} data-tip={`Week of ${formatDate(Date.parse(`${days[i * 7].day}T12:00:00Z`) / 1000)}\n${gamesTip(games)}`} />
             ))}
-            <path d="M4 141H356" stroke="#344148" />
+            <path d="M4 141H356" className="gridline" />
           </svg>
         </Card>
         <Card title="Most active players" note="Last 30 days">
-          {active.map((p) => <Bar key={p.name} name={p.name} value={p.games} max={active[0].games} color={p.name === me ? COLORS[1] : COLORS[0]} />)}
+          {active.map((p) => <Bar key={p.name} name={p.name} value={p.games} tip={`${p.name}: ${gamesTip(p.games)}`} max={active[0].games} color={p.name === me ? COLORS[1] : COLORS[0]} />)}
         </Card>
       </div>
       <Card title="Activity by weekday" note="Last 16 weeks">
-        {WEEKDAYS.map((day, i) => <Bar key={day} name={day} value={weekdays[i]} max={peak} />)}
+        {WEEKDAYS.map((day, i) => <Bar key={day} name={day} value={weekdays[i]} tip={`${day}: ${gamesTip(weekdays[i])}`} max={peak} />)}
       </Card>
     </>
   );

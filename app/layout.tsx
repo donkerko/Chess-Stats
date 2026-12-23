@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import { Nav, ViewAs } from "@/components/controls";
+import { Tooltip } from "@/components/tooltip";
 import { formatDate } from "@/lib/format";
 import { viewer } from "@/lib/params";
 import { PLAYERS } from "@/lib/players";
 import { syncIfStale, syncStatus } from "@/lib/sync";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"] });
 
 // Everything comes from the database, so render on each request.
 export const dynamic = "force-dynamic";
@@ -19,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   syncIfStale();
   const { running, error, lastSync } = syncStatus();
   return (
-    <html lang="en">
+    <html lang="en" className={inter.className}>
       <body>
         <div className="shell">
           <aside className="side">
@@ -41,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {children}
           </main>
         </div>
+        <Tooltip />
       </body>
     </html>
   );

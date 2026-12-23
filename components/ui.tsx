@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { fmt, percent } from "@/lib/format";
+import { PERIODS, type Period } from "@/lib/periods";
 import { MODES, type Mode, findPlayer } from "@/lib/players";
 import type { Record_ } from "@/lib/stats";
 
 export const label = (mode: string) => mode[0].toUpperCase() + mode.slice(1);
-export const COLORS = ["#57d3a1", "#83a9e8", "#edc477", "#b09de8"];
+export const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
 
 export function Header({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
@@ -48,19 +49,30 @@ export function Person({ name, me }: { name: string; me?: string }) {
   );
 }
 
-export function ModeTabs({ path, mode, params = {} }: { path: string; mode: Mode; params?: Record<string, string> }) {
+type Query = Record<string, string | undefined>;
+
+/** Links that change one URL parameter and keep the others. */
+function Tabs({ path, name, value, options, params, title }: { path: string; name: string; value: string; options: (readonly [string, string])[]; params: Query; title: string }) {
   return (
-    <nav className="filters" aria-label="Game format">
-      {MODES.map((m) => (
-        <Link key={m} href={{ pathname: path, query: { ...params, mode: m } }} aria-current={m === mode} scroll={false}>{label(m)}</Link>
+    <nav className="filters" aria-label={title}>
+      {options.map(([key, text]) => (
+        <Link key={key} href={{ pathname: path, query: { ...params, [name]: key } }} aria-current={key === value} scroll={false}>{text}</Link>
       ))}
     </nav>
   );
 }
 
-export function Bar({ name, value, max, color = COLORS[0] }: { name: string; value: number | null; max: number; color?: string }) {
+export function ModeTabs({ path, mode, params = {} }: { path: string; mode: Mode; params?: Query }) {
+  return <Tabs path={path} name="mode" value={mode} params={params} title="Game format" options={MODES.map((m) => [m, label(m)] as const)} />;
+}
+
+export function PeriodTabs({ path, period, params = {} }: { path: string; period: Period; params?: Query }) {
+  return <Tabs path={path} name="period" value={period} params={params} title="Time period" options={Object.entries(PERIODS).map(([key, p]) => [key, p.tab] as const)} />;
+}
+
+export function Bar({ name, value, max, color = COLORS[0], tip }: { name: string; value: number | null; max: number; color?: string; tip?: string }) {
   return (
-    <div className="barline">
+    <div className="barline" data-tip={tip ?? `${name}: ${fmt(value)}`}>
       <span>{name}</span>
       <div className="track"><div className="fill" style={{ width: `${max ? ((value ?? 0) / max) * 100 : 0}%`, background: color }} /></div>
       <span className="num">{fmt(value)}</span>
@@ -84,10 +96,10 @@ export function Donut({ record }: { record: Record_ }) {
   const total = record.wins + record.losses + record.draws;
   const win = percent(record.wins, total);
   const loss = percent(record.losses, total);
-  const items = [["Wins", record.wins, "#57d3a1"], ["Losses", record.losses, "#e58188"], ["Draws", record.draws, "#768792"]] as const;
+  const items = [["Wins", record.wins, "var(--green)"], ["Losses", record.losses, "var(--loss)"], ["Draws", record.draws, "var(--draw)"]] as const;
   return (
     <div className="donutrow">
-      <div className="donut" style={{ background: `conic-gradient(#57d3a1 0 ${win}%, #e58188 ${win}% ${win + loss}%, #768792 ${win + loss}% 100%)` }}>
+      <div className="donut" data-tip={`${fmt(record.wins)} wins of ${fmt(total)} games`} style={{ background: `conic-gradient(var(--green) 0 ${win}%, var(--loss) ${win}% ${win + loss}%, var(--draw) ${win + loss}% 100%)` }}>
         <div className="donutinner"><strong>{win}%</strong><span className="fine">Win rate</span></div>
       </div>
       <div className="resultlegend">
@@ -99,11 +111,11 @@ export function Donut({ record }: { record: Record_ }) {
   );
 }
 
-export function Stack({ parts }: { parts: [number, string][] }) {
+export function Stack({ parts }: { parts: [number, string, string][] }) {
   const total = parts.reduce((sum, [value]) => sum + value, 0);
   return (
     <div className="stack">
-      {parts.map(([value, color]) => <span key={color} style={{ width: `${percent(value, total)}%`, background: color }} />)}
+      {parts.map(([value, color, name]) => <span key={name} data-tip={`${name}: ${fmt(value)} (${percent(value, total)}%)`} style={{ width: `${percent(value, total)}%`, background: color }} />)}
     </div>
   );
 }
