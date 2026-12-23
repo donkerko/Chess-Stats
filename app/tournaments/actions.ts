@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canEdit, unlock } from "@/lib/auth";
 import { run } from "@/lib/db";
+import type { ErrorKey } from "@/lib/i18n";
 import { findPlayer } from "@/lib/players";
 import { createTournament } from "@/lib/tournaments";
 
@@ -12,20 +13,20 @@ async function requireEditor() {
   if (!(await canEdit())) throw new Error("Not allowed");
 }
 
-export async function unlockAction(_: string | null, form: FormData) {
+export async function unlockAction(_: ErrorKey | null, form: FormData) {
   const error = await unlock(String(form.get("passcode") ?? ""));
   if (!error) revalidatePath("/tournaments", "layout");
   return error;
 }
 
-export async function createAction(_: string | null, form: FormData) {
+export async function createAction(_: ErrorKey | null, form: FormData): Promise<ErrorKey> {
   await requireEditor();
   const name = String(form.get("name") ?? "").trim().slice(0, 80);
   const date = String(form.get("date") ?? "");
   const timeControl = String(form.get("time_control") ?? "").trim().slice(0, 40);
   const players = [...new Set(form.getAll("player").map((p) => findPlayer(String(p))?.name))].filter((p) => p !== undefined);
-  if (!name || !timeControl || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Fill in the name, date and time control.";
-  if (players.length < 2) return "Pick at least two players.";
+  if (!name || !timeControl || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "fields";
+  if (players.length < 2) return "players";
   redirect(`/tournaments/${createTournament(name, date, timeControl, players)}`);
 }
 

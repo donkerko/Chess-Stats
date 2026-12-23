@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { fmt, percent } from "@/lib/format";
+import { percent } from "@/lib/format";
+import { i18n } from "@/lib/locale";
 import { PERIODS, type Period } from "@/lib/periods";
 import { MODES, type Mode, findPlayer } from "@/lib/players";
 import type { Record_ } from "@/lib/stats";
 
-export const label = (mode: string) => mode[0].toUpperCase() + mode.slice(1);
 export const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
 
 export function Header({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
@@ -62,15 +62,18 @@ function Tabs({ path, name, value, options, params, title }: { path: string; nam
   );
 }
 
-export function ModeTabs({ path, mode, params = {} }: { path: string; mode: Mode; params?: Query }) {
-  return <Tabs path={path} name="mode" value={mode} params={params} title="Game format" options={MODES.map((m) => [m, label(m)] as const)} />;
+export async function ModeTabs({ path, mode, params = {} }: { path: string; mode: Mode; params?: Query }) {
+  const { t } = await i18n();
+  return <Tabs path={path} name="mode" value={mode} params={params} title={t.gameFormat} options={MODES.map((m) => [m, t.modes[m]] as const)} />;
 }
 
-export function PeriodTabs({ path, period, params = {} }: { path: string; period: Period; params?: Query }) {
-  return <Tabs path={path} name="period" value={period} params={params} title="Time period" options={Object.entries(PERIODS).map(([key, p]) => [key, p.tab] as const)} />;
+export async function PeriodTabs({ path, period, params = {} }: { path: string; period: Period; params?: Query }) {
+  const { t } = await i18n();
+  return <Tabs path={path} name="period" value={period} params={params} title={t.timePeriod} options={(Object.keys(PERIODS) as Period[]).map((key) => [key, t.periods[key].tab] as const)} />;
 }
 
-export function Bar({ name, value, max, color = COLORS[0], tip }: { name: string; value: number | null; max: number; color?: string; tip?: string }) {
+export async function Bar({ name, value, max, color = COLORS[0], tip }: { name: string; value: number | null; max: number; color?: string; tip?: string }) {
+  const { fmt } = await i18n();
   return (
     <div className="barline" data-tip={tip ?? `${name}: ${fmt(value)}`}>
       <span>{name}</span>
@@ -80,8 +83,9 @@ export function Bar({ name, value, max, color = COLORS[0], tip }: { name: string
   );
 }
 
-export function Table({ heads, rows, empty = "Nothing to show yet." }: { heads: string[]; rows: ReactNode[][]; empty?: string }) {
-  if (!rows.length) return <p>{empty}</p>;
+export async function Table({ heads, rows, empty }: { heads: string[]; rows: ReactNode[][]; empty?: string }) {
+  const { t } = await i18n();
+  if (!rows.length) return <p>{empty ?? t.nothingYet}</p>;
   return (
     <div className="tablewrap">
       <table>
@@ -92,15 +96,16 @@ export function Table({ heads, rows, empty = "Nothing to show yet." }: { heads: 
   );
 }
 
-export function Donut({ record }: { record: Record_ }) {
+export async function Donut({ record }: { record: Record_ }) {
+  const { t, fmt, pct } = await i18n();
   const total = record.wins + record.losses + record.draws;
   const win = percent(record.wins, total);
   const loss = percent(record.losses, total);
-  const items = [["Wins", record.wins, "var(--green)"], ["Losses", record.losses, "var(--loss)"], ["Draws", record.draws, "var(--draw)"]] as const;
+  const items = [[t.wins, record.wins, "var(--green)"], [t.losses, record.losses, "var(--loss)"], [t.draws, record.draws, "var(--draw)"]] as const;
   return (
     <div className="donutrow">
-      <div className="donut" data-tip={`${fmt(record.wins)} wins of ${fmt(total)} games`} style={{ background: `conic-gradient(var(--green) 0 ${win}%, var(--loss) ${win}% ${win + loss}%, var(--draw) ${win + loss}% 100%)` }}>
-        <div className="donutinner"><strong>{win}%</strong><span className="fine">Win rate</span></div>
+      <div className="donut" data-tip={t.winsOfGames(fmt(record.wins), fmt(total))} style={{ background: `conic-gradient(var(--green) 0 ${win}%, var(--loss) ${win}% ${win + loss}%, var(--draw) ${win + loss}% 100%)` }}>
+        <div className="donutinner"><strong>{pct(win)}</strong><span className="fine">{t.winRate}</span></div>
       </div>
       <div className="resultlegend">
         {items.map(([name, value, color]) => (
@@ -111,11 +116,12 @@ export function Donut({ record }: { record: Record_ }) {
   );
 }
 
-export function Stack({ parts }: { parts: [number, string, string][] }) {
+export async function Stack({ parts }: { parts: [number, string, string][] }) {
+  const { fmt, pct } = await i18n();
   const total = parts.reduce((sum, [value]) => sum + value, 0);
   return (
     <div className="stack">
-      {parts.map(([value, color, name]) => <span key={name} data-tip={`${name}: ${fmt(value)} (${percent(value, total)}%)`} style={{ width: `${percent(value, total)}%`, background: color }} />)}
+      {parts.map(([value, color, name]) => <span key={name} data-tip={`${name}: ${fmt(value)} (${pct(percent(value, total))})`} style={{ width: `${percent(value, total)}%`, background: color }} />)}
     </div>
   );
 }

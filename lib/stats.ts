@@ -1,5 +1,5 @@
 import { all } from "./db";
-import { dayOf, formatDate, formatDay, formatMonth } from "./format";
+import { dayOf, type Formatters } from "./format";
 import { type Period, PERIODS } from "./periods";
 import { MODES, type Mode, PLAYERS } from "./players";
 
@@ -67,8 +67,10 @@ export function trend(name: string, mode: Mode, period: Period) {
   };
 }
 
+const BREAK = 30 * DAY;
+
 /** Ratings at evenly spaced moments across a period (null before a first game). */
-export function ratingHistory(names: string[], mode: Mode, period: Period) {
+export function ratingHistory(names: string[], mode: Mode, period: Period, { formatDate, formatDay, formatMonth }: Formatters) {
   const games = names.map((name) => ratedGames(name, mode));
   const end = now();
   const firsts = games.flatMap((g) => (g.length ? [g[0].end_time] : []));
@@ -77,18 +79,23 @@ export function ratingHistory(names: string[], mode: Mode, period: Period) {
   const times = Array.from({ length: count }, (_, i) => Math.round(since + ((end - since) * i) / (count - 1)));
   const long = end - since > 200 * DAY;
   return {
-    dates: times.map(formatDate),
+    dates: times.map((t) => formatDate(t)),
     ticks: times.map((t) => (long ? formatMonth(t) : formatDay(t))),
     series: names.map((name, n) => {
       let next = 0;
-      let rating: number | null = null;
-      return {
-        name,
-        values: times.map((time) => {
-          while (next < games[n].length && games[n][next].end_time <= time) rating = games[n][next++].rating;
-          return rating;
-        }),
-      };
+      let last: { end_time: number; rating: number } | undefined;
+      // Set where the rating is only carried forward through a break of over 30 days.
+      const idleSince: (string | null)[] = [];
+      const values = times.map((time, i) => {
+        while (next < games[n].length && games[n][next].end_time <= time) last = games[n][next++];
+        const idle =
+          last != null &&
+          (i === 0 || last.end_time <= times[i - 1]) &&
+          (games[n][next]?.end_time ?? end) - last.end_time > BREAK;
+        idleSince.push(idle ? formatDate(last!.end_time) : null);
+        return last?.rating ?? null;
+      });
+      return { name, values, idleSince };
     }),
   };
 }
@@ -188,7 +195,7 @@ export function headToHead(a: string, b: string): Record_ {
 }
 
 export function openings(name: string, limit = 6) {
-  return all<{ opening: string; color: string; games: number; wins: number }>(
+  return all<{ opening: string; color: "white" | "black"; games: number; wins: number }>(
     `SELECT opening, color, COUNT(*) AS games, SUM(result = 'Win') AS wins FROM games
      WHERE username = ? AND opening IS NOT NULL GROUP BY opening, color ORDER BY games DESC LIMIT ?`,
     name, limit,

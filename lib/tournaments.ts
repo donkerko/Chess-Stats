@@ -55,8 +55,13 @@ export function standings(pairings: Pick<Pairing, "white" | "black" | "result">[
       loser.losses++;
     }
   }
-  return [...table.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name));
+  const sorted = [...table.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name));
+  // Players level on points and wins share a rank.
+  return sorted.map((row) => ({ ...row, rank: 1 + sorted.findIndex((other) => other.points === row.points && other.wins === row.wins) }));
 }
+
+/** Everyone on first place, joined for display. */
+export const leaders = (table: ReturnType<typeof standings>) => table.filter((row) => row.rank === 1).map((row) => row.name);
 
 export const listTournaments = () => all<Tournament>("SELECT * FROM tournaments ORDER BY date DESC, id DESC");
 export const getTournament = (id: number) => all<Tournament>("SELECT * FROM tournaments WHERE id = ?", id)[0];

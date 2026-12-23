@@ -1,14 +1,17 @@
+import { i18n } from "@/lib/locale";
 import { Heatmap } from "@/components/charts";
 import { RatingChart } from "@/components/rating-chart";
 import { Picker } from "@/components/controls";
-import { Avatar, Bar, Card, Donut, Header, label, Metric, ModeTabs, PeriodTabs, Table } from "@/components/ui";
-import { fmt, percent } from "@/lib/format";
+import { Avatar, Bar, Card, Donut, Header, Metric, ModeTabs, PeriodTabs, Table } from "@/components/ui";
+import { percent } from "@/lib/format";
 import { periodFrom } from "@/lib/periods";
 import { modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
 import { findPlayer, MODES, PLAYERS } from "@/lib/players";
 import { dailyActivity, members, openings, ratingHistory, totalGames } from "@/lib/stats";
 
 export default async function Players({ searchParams }: { searchParams: SearchParams }) {
+  const format = await i18n();
+  const { t, fmt, pct } = format;
   const params = await readParams(searchParams);
   const mode = modeFrom(params.mode);
   const period = periodFrom(params.period, "6m");
@@ -17,44 +20,44 @@ export default async function Players({ searchParams }: { searchParams: SearchPa
   const player = members().find((p) => p.name === name)!;
   return (
     <>
-      <Header title="Player analytics" text="Performance, form and playing patterns.">
-        <Picker param="player" title="Select player" value={name} options={PLAYERS.map((p) => [p.name, p.name])} />
+      <Header title={t.players.title} text={t.players.text}>
+        <Picker param="player" title={t.players.select} value={name} options={PLAYERS.map((p) => [p.name, p.name])} />
       </Header>
       <div className="profilehead">
         <Avatar name={name} />
         <div>
           <strong>{name}</strong>
-          <p><a href={`https://www.chess.com/member/${name}`} target="_blank" rel="noreferrer">Chess.com profile ↗</a>{name === me && " · You"}</p>
+          <p><a href={`https://www.chess.com/member/${name}`} target="_blank" rel="noreferrer">{t.players.profile} ↗</a>{name === me && ` · ${t.you}`}</p>
         </div>
       </div>
       <div className="grid3">
-        <Metric name={`${label(mode)} rating`} value={fmt(player.ratings[mode])} note="Current rating" />
-        <Metric name="Rated games" value={fmt(totalGames(player))} note="Combined record" />
-        <Metric name="Win rate" value={`${percent(player.wins, totalGames(player))}%`} note="Across all formats" />
+        <Metric name={t.players.modeRating(t.modes[mode])} value={fmt(player.ratings[mode])} note={t.currentRating} />
+        <Metric name={t.players.ratedGames} value={fmt(totalGames(player))} note={t.players.combined} />
+        <Metric name={t.winRate} value={pct(percent(player.wins, totalGames(player)))} note={t.acrossFormats} />
       </div>
       <div className="widegrid">
-        <Card title="Rating progression">
+        <Card title={t.ratingProgression}>
           <div className="controls">
             <ModeTabs path="/players" mode={mode} params={params} />
             <PeriodTabs path="/players" period={period} params={params} />
           </div>
           <div className="spacer" />
-          <RatingChart {...ratingHistory([name], mode, period)} />
+          <RatingChart {...ratingHistory([name], mode, period, format)} />
         </Card>
-        <Card title="Game outcomes" note="All formats"><Donut record={player} /></Card>
+        <Card title={t.players.outcomes} note={t.allFormats}><Donut record={player} /></Card>
       </div>
       <div className="grid2">
-        <Card title="Rating by format" note="Current">
-          {MODES.map((m) => <Bar key={m} name={label(m)} value={player.ratings[m]} max={Math.max(...MODES.map((x) => player.ratings[x] ?? 0))} />)}
+        <Card title={t.players.byFormat} note={t.players.current}>
+          {MODES.map((m) => <Bar key={m} name={t.modes[m]} value={player.ratings[m]} max={Math.max(...MODES.map((x) => player.ratings[x] ?? 0))} />)}
         </Card>
-        <Card title="Playing activity" note="16 weeks"><Heatmap days={dailyActivity(name)} /></Card>
+        <Card title={t.players.playing} note={t.weeks16}><Heatmap days={dailyActivity(name)} /></Card>
       </div>
-      <Card title="Opening repertoire" note="Most played">
+      <Card title={t.players.openings} note={t.players.mostPlayed}>
         <Table
-          heads={["Opening", "Color", "Games", "Win rate", ""]}
+          heads={[t.players.opening, t.players.color, t.players.gamesHead, t.winRate, ""]}
           rows={openings(name).map((o) => {
             const rate = percent(o.wins, o.games);
-            return [o.opening, label(o.color), fmt(o.games), `${rate}%`, <div className="track" key="bar" data-tip={`${o.opening} (${o.color})\n${fmt(o.wins)} wins in ${fmt(o.games)} games`}><div className="fill" style={{ width: `${rate}%` }} /></div>];
+            return [o.opening, t.colors[o.color], fmt(o.games), pct(rate), <div className="track" key="bar" data-tip={`${o.opening} (${t.colors[o.color]})\n${t.players.winsIn(fmt(o.wins), fmt(o.games))}`}><div className="fill" style={{ width: `${rate}%` }} /></div>];
           })}
         />
       </Card>

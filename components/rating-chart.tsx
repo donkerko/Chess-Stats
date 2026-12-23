@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "./i18n-provider";
 
 const HEIGHT = 250;
 const LEFT = 46;
@@ -13,10 +14,11 @@ export interface RatingHistory {
   dates: string[];
   /** Short date of each point, for the axis. */
   ticks: string[];
-  series: { name: string; values: (number | null)[] }[];
+  series: { name: string; values: (number | null)[]; idleSince: (string | null)[] }[];
 }
 
 export function RatingChart({ dates, ticks, series }: RatingHistory) {
+  const { t, fmt } = useI18n();
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
 
@@ -40,20 +42,22 @@ export function RatingChart({ dates, ticks, series }: RatingHistory) {
   const x = (i: number) => LEFT + i * column;
   const y = (v: number) => TOP + (1 - (v - low) / (high - low)) * (HEIGHT - TOP - BOTTOM);
   const labels = width < 420 ? 4 : 6;
+  const hasBreak = series.some((s) => s.idleSince.some(Boolean));
   const labelled = Array.from({ length: labels }, (_, i) => Math.round((i * (dates.length - 1)) / (labels - 1)));
 
   return (
     <div ref={wrap}>
-      {!known.length ? <p>No rated games in this format yet.</p> : (
+      {!known.length ? <p>{t.noRated}</p> : (
         <>
           <div className="legend">
             {series.map((s, i) => <span key={s.name}><i className="swatch" style={{ background: `var(--s${i + 1})` }} />{s.name}</span>)}
+            {hasBreak && <span><i className="dashkey" />{t.breakLegend}</span>}
           </div>
-          <svg className="plot" width={width} height={HEIGHT} role="img" aria-label={`Rating history of ${series.map((s) => s.name).join(", ")}`}>
+          <svg className="plot" width={width} height={HEIGHT} role="img" aria-label={t.chartLabel(series.map((s) => s.name).join(", "))}>
             {grid.map((v) => (
               <g key={v}>
                 <line className="gridline" x1={LEFT} x2={width - RIGHT} y1={y(v)} y2={y(v)} />
-                <text x={LEFT - 10} y={y(v) + 4} textAnchor="end">{v.toLocaleString("en-US")}</text>
+                <text x={LEFT - 10} y={y(v) + 4} textAnchor="end">{fmt(v)}</text>
               </g>
             ))}
             {labelled.map((i, n) => (
@@ -64,16 +68,26 @@ export function RatingChart({ dates, ticks, series }: RatingHistory) {
               if (!points.length) return null;
               const line = points.map((p) => `${x(p.i)},${y(p.v)}`).join(" ");
               const last = points[points.length - 1];
+              // A stretch ending on an idle point is a break, so it is drawn dashed.
+              const stretch = (idle: boolean) =>
+                points.slice(1).flatMap((p, n) => (Boolean(s.idleSince[p.i]) === idle ? [`M${x(points[n].i)},${y(points[n].v)}L${x(p.i)},${y(p.v)}`] : [])).join("");
               return (
                 <g key={s.name} style={{ color: `var(--s${index + 1})` }}>
                   {series.length === 1 && <polygon points={`${x(points[0].i)},${HEIGHT - BOTTOM} ${line} ${x(last.i)},${HEIGHT - BOTTOM}`} fill="currentColor" opacity="0.1" />}
-                  <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+                  <path d={stretch(false)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  <path d={stretch(true)} fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 5" opacity="0.55" />
                   <circle cx={x(last.i)} cy={y(last.v)} r="3.5" fill="currentColor" />
                 </g>
               );
             })}
             {dates.map((date, i) => (
-              <g key={i} className="column" data-tip={[date, ...series.map((s) => `${s.name}: ${s.values[i]?.toLocaleString("en-US") ?? "no games yet"}`)].join("\n")}>
+              <g key={i} className="column" data-tip={[
+                date,
+                ...series.map((s) => {
+                  const rating = s.values[i] == null ? t.noGamesYet : fmt(s.values[i]);
+                  return `${s.name}: ${rating}${s.idleSince[i] ? ` · ${t.lastPlayed(s.idleSince[i]!)}` : ""}`;
+                }),
+              ].join("\n")}>
                 <rect x={x(i) - column / 2} y={0} width={column} height={HEIGHT} fill="transparent" />
                 <line x1={x(i)} x2={x(i)} y1={TOP} y2={HEIGHT - BOTTOM} />
                 {series.map((s, index) => s.values[i] != null && <circle key={s.name} cx={x(i)} cy={y(s.values[i]!)} r="4" style={{ fill: `var(--s${index + 1})` }} />)}

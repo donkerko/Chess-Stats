@@ -1,6 +1,6 @@
 # Chess League
 
-Ratings, rivalries and tournaments for our club of seven Chess.com players.
+Ratings, rivalries and tournaments for our club of seven Chess.com players, in English and German.
 The design comes from [`docs/Chess-League-Mockup.html`](docs/Chess-League-Mockup.html).
 
 ## Getting started
