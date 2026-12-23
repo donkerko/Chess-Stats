@@ -1,9 +1,11 @@
 import { i18n } from "@/lib/locale";
 import { Heatmap } from "@/components/charts";
+import { PlayerPicker } from "@/components/controls";
 import { RatingChart } from "@/components/rating-chart";
-import { Avatar, Bar, Card, COLORS, Header, Metric, ModeTabs, PeriodTabs } from "@/components/ui";
+import { Avatar, Bar, Card, Header, Metric, ModeTabs, PeriodTabs } from "@/components/ui";
 import { periodFrom } from "@/lib/periods";
-import { modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
+import { findPlayer, PLAYERS } from "@/lib/players";
+import { chartPlayers, modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
 import { dailyActivity, members, ranked, ratingHistory } from "@/lib/stats";
 
 export default async function Overview({ searchParams }: { searchParams: SearchParams }) {
@@ -22,6 +24,9 @@ export default async function Overview({ searchParams }: { searchParams: SearchP
   const rivalRating = rival.ratings[mode];
   const gap = myRating != null && rivalRating != null ? Math.abs(rivalRating - myRating) : null;
   const max = Math.max(myRating ?? 0, rivalRating ?? 0);
+  const picked = await chartPlayers([me, rival.name]);
+  const history = ratingHistory(picked, mode, period, format);
+  const lineOf = (name: string) => findPlayer(name)!.line;
   return (
     <>
       <Header title={t.overview.title} text={t.overview.text}><ModeTabs path="/" mode={mode} params={params} /></Header>
@@ -32,9 +37,12 @@ export default async function Overview({ searchParams }: { searchParams: SearchP
       </div>
       <div className="widegrid">
         <Card title={t.ratingProgression}>
-          <PeriodTabs path="/" period={period} params={params} />
+          <div className="chartbar">
+            <PeriodTabs path="/" period={period} params={params} />
+            <PlayerPicker players={PLAYERS.map((p) => ({ name: p.name, color: p.line }))} selected={picked} />
+          </div>
           <div className="spacer" />
-          <RatingChart {...ratingHistory([me, rival.name], mode, period, format)} />
+          <RatingChart {...history} series={history.series.map((s) => ({ ...s, color: lineOf(s.name) }))} />
         </Card>
         <Card title={t.nav.leaderboard} note={t.modes[mode]}>
           {list.map((p, i) => (
@@ -49,8 +57,8 @@ export default async function Overview({ searchParams }: { searchParams: SearchP
       <div className="grid2">
         <Card title={t.overview.groupActivity} note={t.weeks16}><Heatmap days={dailyActivity()} /></Card>
         <Card title={t.overview.rivalry} note={t.currentRatings}>
-          <Bar name={me} value={myRating} max={max} />
-          <Bar name={rival.name} value={rivalRating} max={max} color={COLORS[1]} />
+          <Bar name={me} value={myRating} max={max} color={lineOf(me)} />
+          <Bar name={rival.name} value={rivalRating} max={max} color={lineOf(rival.name)} />
         </Card>
       </div>
     </>

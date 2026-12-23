@@ -14,7 +14,7 @@ export interface RatingHistory {
   dates: string[];
   /** Short date of each point, for the axis. */
   ticks: string[];
-  series: { name: string; values: (number | null)[]; idleSince: (string | null)[] }[];
+  series: { name: string; values: (number | null)[]; idleSince: (string | null)[]; color?: string }[];
 }
 
 export function RatingChart({ dates, ticks, series }: RatingHistory) {
@@ -42,6 +42,7 @@ export function RatingChart({ dates, ticks, series }: RatingHistory) {
   const x = (i: number) => LEFT + i * column;
   const y = (v: number) => TOP + (1 - (v - low) / (high - low)) * (HEIGHT - TOP - BOTTOM);
   const labels = width < 420 ? 4 : 6;
+  const colors = series.map((s, i) => s.color ?? `var(--s${i + 1})`);
   const hasBreak = series.some((s) => s.idleSince.some(Boolean));
   const labelled = Array.from({ length: labels }, (_, i) => Math.round((i * (dates.length - 1)) / (labels - 1)));
 
@@ -50,7 +51,7 @@ export function RatingChart({ dates, ticks, series }: RatingHistory) {
       {!known.length ? <p>{t.noRated}</p> : (
         <>
           <div className="legend">
-            {series.map((s, i) => <span key={s.name}><i className="swatch" style={{ background: `var(--s${i + 1})` }} />{s.name}</span>)}
+            {series.map((s, i) => <span key={s.name}><i className="swatch" style={{ background: colors[i] }} />{s.name}</span>)}
             {hasBreak && <span><i className="dashkey" />{t.breakLegend}</span>}
           </div>
           <svg className="plot" width={width} height={HEIGHT} role="img" aria-label={t.chartLabel(series.map((s) => s.name).join(", "))}>
@@ -72,7 +73,7 @@ export function RatingChart({ dates, ticks, series }: RatingHistory) {
               const stretch = (idle: boolean) =>
                 points.slice(1).flatMap((p, n) => (Boolean(s.idleSince[p.i]) === idle ? [`M${x(points[n].i)},${y(points[n].v)}L${x(p.i)},${y(p.v)}`] : [])).join("");
               return (
-                <g key={s.name} style={{ color: `var(--s${index + 1})` }}>
+                <g key={s.name} style={{ color: colors[index] }}>
                   {series.length === 1 && <polygon points={`${x(points[0].i)},${HEIGHT - BOTTOM} ${line} ${x(last.i)},${HEIGHT - BOTTOM}`} fill="currentColor" opacity="0.1" />}
                   <path d={stretch(false)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                   <path d={stretch(true)} fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 5" opacity="0.55" />
@@ -83,14 +84,15 @@ export function RatingChart({ dates, ticks, series }: RatingHistory) {
             {dates.map((date, i) => (
               <g key={i} className="column" data-tip={[
                 date,
-                ...series.map((s) => {
+                // Highest first, so the box reads as the ranking on that date.
+                ...[...series].sort((a, b) => (b.values[i] ?? -Infinity) - (a.values[i] ?? -Infinity)).map((s) => {
                   const rating = s.values[i] == null ? t.noGamesYet : fmt(s.values[i]);
                   return `${s.name}: ${rating}${s.idleSince[i] ? ` · ${t.lastPlayed(s.idleSince[i]!)}` : ""}`;
                 }),
               ].join("\n")}>
                 <rect x={x(i) - column / 2} y={0} width={column} height={HEIGHT} fill="transparent" />
                 <line x1={x(i)} x2={x(i)} y1={TOP} y2={HEIGHT - BOTTOM} />
-                {series.map((s, index) => s.values[i] != null && <circle key={s.name} cx={x(i)} cy={y(s.values[i]!)} r="4" style={{ fill: `var(--s${index + 1})` }} />)}
+                {series.map((s, index) => s.values[i] != null && <circle key={s.name} cx={x(i)} cy={y(s.values[i]!)} r="4" style={{ fill: colors[index] }} />)}
               </g>
             ))}
           </svg>

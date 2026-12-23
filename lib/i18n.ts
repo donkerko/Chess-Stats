@@ -14,6 +14,7 @@ const en = {
   updated: (date: string) => `Updated ${date}`,
   noData: "No data yet",
   refresh: "Refresh",
+  picker: { button: (count: number) => `Players (${count})`, all: "Select all", reset: "Default" },
   firstImport: "First import from Chess.com is running and can take a few minutes. Reload to see progress.",
   updateFailed: (error: string) => `The last Chess.com update failed: ${error}`,
 
@@ -144,6 +145,7 @@ const de: Dictionary = {
   updated: (date) => `Stand: ${date}`,
   noData: "Noch keine Daten",
   refresh: "Aktualisieren",
+  picker: { button: (count) => `Spieler (${count})`, all: "Alle auswählen", reset: "Standard" },
   firstImport: "Der erste Import von Chess.com läuft und kann ein paar Minuten dauern. Lade die Seite neu, um den Fortschritt zu sehen.",
   updateFailed: (error) => `Die letzte Aktualisierung von Chess.com ist fehlgeschlagen: ${error}`,
 

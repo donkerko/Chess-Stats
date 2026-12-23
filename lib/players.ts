@@ -1,11 +1,12 @@
+/** `color` is for avatars, `line` tells players apart in the overview graph. */
 export const PLAYERS = [
-  { name: "Trill_it", color: "#346654" },
-  { name: "kinguyi", color: "#405b83" },
-  { name: "RealArmin", color: "#705943" },
-  { name: "habedh", color: "#55577a" },
-  { name: "dinoc96", color: "#435d6b" },
-  { name: "DonKerko", color: "#78545a" },
-  { name: "skorpion333", color: "#555f49" },
+  { name: "Trill_it", color: "#346654", line: "#3b6fe0" },
+  { name: "kinguyi", color: "#405b83", line: "#0e9467" },
+  { name: "RealArmin", color: "#705943", line: "#d98a0b" },
+  { name: "habedh", color: "#55577a", line: "#8b5cd6" },
+  { name: "dinoc96", color: "#435d6b", line: "#d9485f" },
+  { name: "DonKerko", color: "#78545a", line: "#0891b2" },
+  { name: "skorpion333", color: "#555f49", line: "#7a5537" },
 ];
 
 export const DEFAULT_VIEWER = "kinguyi";
