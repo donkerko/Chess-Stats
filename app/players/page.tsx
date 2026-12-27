@@ -2,7 +2,7 @@ import { i18n } from "@/lib/locale";
 import { Heatmap } from "@/components/charts";
 import { RatingChart } from "@/components/rating-chart";
 import { Picker } from "@/components/controls";
-import { Avatar, Bar, Card, Donut, Header, Metric, ModeTabs, PeriodTabs, Table } from "@/components/ui";
+import { Avatar, Bar, Card, COLORS, Donut, Header, Metric, ModeTabs, PeriodTabs, Table } from "@/components/ui";
 import { percent } from "@/lib/format";
 import { periodFrom } from "@/lib/periods";
 import { modeFrom, readParams, type SearchParams, viewer } from "@/lib/params";
@@ -47,9 +47,15 @@ export default async function Players({ searchParams }: { searchParams: SearchPa
         <Card title={t.players.outcomes} note={t.allFormats}><Donut record={player} /></Card>
       </div>
       <div className="grid2">
-        <Card title={t.players.byFormat} note={t.players.current}>
-          {MODES.map((m) => <Bar key={m} name={t.modes[m]} value={player.ratings[m]} max={Math.max(...MODES.map((x) => player.ratings[x] ?? 0))} />)}
-        </Card>
+        <div>
+          <Card title={t.players.byFormat} note={t.players.current}>
+            {MODES.map((m) => <Bar key={m} name={t.modes[m]} value={player.ratings[m]} max={Math.max(...MODES.map((x) => player.ratings[x] ?? 0))} />)}
+          </Card>
+          <div className="spacer" />
+          <Card title={t.matches.gamesByFormat} note={t.players.ratedGames}>
+            {MODES.map((m, i) => <Bar key={m} name={t.modes[m]} value={player.games[m]} max={Math.max(...Object.values(player.games))} color={COLORS[i]} />)}
+          </Card>
+        </div>
         <Card title={t.players.playing} note={t.weeks16}><Heatmap days={dailyActivity(name)} /></Card>
       </div>
       <Card title={t.players.openings} note={t.players.mostPlayed}>

@@ -13,6 +13,7 @@ export interface Member extends Record_ {
   name: string;
   color: string;
   ratings: Record<Mode, number | null>;
+  games: Record<Mode, number>;
 }
 
 const DAY = 86400;
@@ -22,10 +23,11 @@ export const now = () => Math.floor(Date.now() / 1000);
 export function members(): Member[] {
   const rows = all<{ username: string; mode: Mode; rating: number } & Record_>("SELECT * FROM ratings");
   return PLAYERS.map((player) => {
-    const member: Member = { ...player, wins: 0, losses: 0, draws: 0, ratings: { rapid: null, blitz: null, bullet: null, daily: null } };
+    const member: Member = { ...player, wins: 0, losses: 0, draws: 0, ratings: { rapid: null, blitz: null, bullet: null, daily: null }, games: { rapid: 0, blitz: 0, bullet: 0, daily: 0 } };
     for (const row of rows) {
       if (row.username !== player.name) continue;
       member.ratings[row.mode] = row.rating;
+      member.games[row.mode] = totalGames(row);
       member.wins += row.wins;
       member.losses += row.losses;
       member.draws += row.draws;
